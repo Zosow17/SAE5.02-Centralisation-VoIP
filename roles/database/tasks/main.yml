@@ -26,3 +26,35 @@
   register: mariadb_running
   changed_when: false
   failed_when: mariadb_running.stdout == ""
+
+
+- name: Copier le schéma SQL Centralis
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../database/schema.sql"
+    dest: /opt/sae502/database/schema.sql
+    mode: "0644"
+
+- name: Créer les tables de Centralis
+  ansible.builtin.shell: >
+    docker exec -i {{ mariadb_container_name }}
+    sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
+    < /opt/sae502/database/schema.sql
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+
+- name: Copier les données de test Centralis
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../database/seed.sql"
+    dest: /opt/sae502/database/seed.sql
+    mode: "0644"
+
+- name: Insérer les données de test
+  ansible.builtin.shell: >
+    docker exec -i {{ mariadb_container_name }}
+    sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
+    < /opt/sae502/database/seed.sql
+  args:
+    executable: /bin/bash
+  changed_when: false

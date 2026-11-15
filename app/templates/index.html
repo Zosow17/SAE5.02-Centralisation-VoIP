@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Centralis</title>
+</head>
+
+<body>
+
+    <h1>Centralis</h1>
+
+    {% if database_ok %}
+
+        <p>Connexion à MariaDB : OK</p>
+
+        <h2>Recherche client</h2>
+
+        <form method="GET" action="/">
+            <input
+                type="text"
+                name="q"
+                placeholder="Nom, email ou domaine"
+                value="{{ recherche }}"
+            >
+
+            <button type="submit">
+                Rechercher
+            </button>
+
+            {% if recherche %}
+                <a href="/">Réinitialiser</a>
+            {% endif %}
+        </form>
+
+        <h2>Clients</h2>
+
+        {% if recherche %}
+            <p>Résultats pour : <strong>{{ recherche }}</strong></p>
+        {% endif %}
+
+        {% if clients %}
+
+            <table border="1">
+
+                <tr>
+                    <th>Nom</th>
+                    <th>Email</th>
+                    <th>Domaine</th>
+                    <th>Téléphone</th>
+                </tr>
+
+                {% for client in clients %}
+
+                <tr>
+                    <td>{{ client.nom }}</td>
+                    <td>{{ client.email }}</td>
+                    <td>{{ client.domaine }}</td>
+                    <td>{{ client.telephone }}</td>
+                </tr>
+
+                {% endfor %}
+
+            </table>
+
+        {% else %}
+
+            <p>Aucun client trouvé.</p>
+
+        {% endif %}
+
+    {% else %}
+
+        <p>Connexion à MariaDB : ERREUR</p>
+        <p>{{ erreur }}</p>
+
+    {% endif %}
+
+</body>
+
+</html>
