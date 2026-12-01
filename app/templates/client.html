@@ -1,89 +1,209 @@
 <!DOCTYPE html>
+
 <html lang="fr">
 
 <head>
+
     <meta charset="UTF-8">
-    <title>{{ client.nom }} - Centralis</title>
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>
+        {{ client.nom }} - Centralis
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+
 </head>
+
 
 <body>
 
-    <a href="/">
+
+<header>
+
+    <div class="container">
+
+        <h1>
+            {{ client.nom }}
+        </h1>
+
+        <p>
+            Fiche client Centralis
+        </p>
+
+    </div>
+
+</header>
+
+
+<main class="container">
+
+
+    <a
+        class="back"
+        href="/"
+    >
         ← Retour aux clients
     </a>
 
-    <h1>
-        {{ client.nom }}
-    </h1>
 
-    <h2>Informations client</h2>
+    <section class="card">
 
-    <p>
-        <strong>Email :</strong>
-        {{ client.email }}
-    </p>
 
-    <p>
-        <strong>Domaine :</strong>
-        {{ client.domaine }}
-    </p>
+        <h2>
+            Informations client
+        </h2>
 
-    <p>
-        <strong>Téléphone :</strong>
-        {{ client.telephone }}
-    </p>
 
-    <h2>Sites</h2>
+        <div class="info-grid">
 
-    {% if sites %}
 
-        <table border="1">
+            <div>
 
-            <tr>
-                <th>Nom</th>
-                <th>Adresse</th>
-                <th>IP publique</th>
-                <th>Opérateur</th>
-                <th>Système téléphonique</th>
-            </tr>
+                <span>Nom</span>
 
-            {% for site in sites %}
+                <strong>
+                    {{ client.nom }}
+                </strong>
 
-                <tr>
+            </div>
 
-                    <td>
-                        {{ site.nom }}
-                    </td>
 
-                    <td>
-                        {{ site.adresse }}
-                    </td>
+            <div>
 
-                    <td>
-                        {{ site.ip_publique }}
-                    </td>
+                <span>Ville</span>
 
-                    <td>
+                <strong>
+                    {{ ville }}
+                </strong>
+
+            </div>
+
+
+            <div>
+
+                <span>Email</span>
+
+                <strong>
+                    {{ client.email }}
+                </strong>
+
+            </div>
+
+
+            <div>
+
+                <span>Domaine</span>
+
+                <strong>
+                    {{ client.domaine }}
+                </strong>
+
+            </div>
+
+
+            <div>
+
+                <span>Téléphone</span>
+
+                <strong>
+                    {{ client.telephone }}
+                </strong>
+
+            </div>
+
+
+        </div>
+
+
+    </section>
+
+
+
+    {% for site in sites %}
+
+
+        <section class="card site-card">
+
+
+            <h2>
+                Informations techniques
+            </h2>
+
+
+            <div class="info-grid">
+
+
+                <div>
+
+                    <span>Opérateur</span>
+
+                    <strong>
                         {{ site.operateur }}
-                    </td>
+                    </strong>
 
-                    <td>
+                </div>
+
+
+                <div>
+
+                    <span>IP publique</span>
+
+                    <strong>
+                        {{ site.ip_publique }}
+                    </strong>
+
+                </div>
+
+
+                <div>
+
+                    <span>Système téléphonique</span>
+
+                    <strong>
                         {{ site.systeme_telephonique }}
-                    </td>
+                    </strong>
 
-                </tr>
+                </div>
 
-            {% endfor %}
 
-        </table>
+                {% for info in site.infos %}
 
-    {% else %}
 
-        <p>
-            Aucun site enregistré pour ce client.
-        </p>
+                    <div>
 
-    {% endif %}
+                        <span>
+                            {{ info.type_info }}
+                        </span>
+
+                        <strong>
+                            {{ info.valeur }}
+                        </strong>
+
+                    </div>
+
+
+                {% endfor %}
+
+
+            </div>
+
+
+        </section>
+
+
+    {% endfor %}
+
+
+</main>
+
 
 </body>
 

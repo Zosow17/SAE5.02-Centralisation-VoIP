@@ -2,7 +2,9 @@ from flask import Flask, render_template, request
 import pymysql
 import os
 
+
 app = Flask(__name__)
+
 
 DB_HOST = os.getenv("DB_HOST", "sae502-mariadb")
 DB_NAME = os.getenv("DB_NAME", "centralis_db")
@@ -30,25 +32,34 @@ def accueil():
         with connexion.cursor() as cursor:
 
             if recherche:
-                sql = """
-                    SELECT id, nom, email, domaine, telephone
+                valeur = f"%{recherche}%"
+
+                cursor.execute("""
+                    SELECT
+                        id,
+                        nom,
+                        email,
+                        domaine,
+                        telephone
                     FROM clients
                     WHERE nom LIKE %s
                        OR email LIKE %s
                        OR domaine LIKE %s
                     ORDER BY nom
-                """
-
-                valeur = f"%{recherche}%"
-
-                cursor.execute(
-                    sql,
-                    (valeur, valeur, valeur)
-                )
+                """, (
+                    valeur,
+                    valeur,
+                    valeur
+                ))
 
             else:
                 cursor.execute("""
-                    SELECT id, nom, email, domaine, telephone
+                    SELECT
+                        id,
+                        nom,
+                        email,
+                        domaine,
+                        telephone
                     FROM clients
                     ORDER BY nom
                 """)
@@ -59,18 +70,18 @@ def accueil():
 
         return render_template(
             "index.html",
-            database_ok=True,
             clients=clients,
-            recherche=recherche
+            recherche=recherche,
+            database_ok=True
         )
 
     except Exception as erreur:
         return render_template(
             "index.html",
-            database_ok=False,
-            erreur=str(erreur),
             clients=[],
-            recherche=recherche
+            recherche=recherche,
+            database_ok=False,
+            erreur=str(erreur)
         ), 500
 
 
@@ -82,7 +93,12 @@ def fiche_client(client_id):
         with connexion.cursor() as cursor:
 
             cursor.execute("""
-                SELECT id, nom, email, domaine, telephone
+                SELECT
+                    id,
+                    nom,
+                    email,
+                    domaine,
+                    telephone
                 FROM clients
                 WHERE id = %s
             """, (client_id,))
@@ -93,13 +109,15 @@ def fiche_client(client_id):
                 connexion.close()
                 return "Client introuvable", 404
 
+
             cursor.execute("""
-                SELECT id,
-                       nom,
-                       adresse,
-                       ip_publique,
-                       operateur,
-                       systeme_telephonique
+                SELECT
+                    id,
+                    nom,
+                    adresse,
+                    ip_publique,
+                    operateur,
+                    systeme_telephonique
                 FROM sites
                 WHERE client_id = %s
                 ORDER BY nom
@@ -107,13 +125,42 @@ def fiche_client(client_id):
 
             sites = cursor.fetchall()
 
+
+            for site in sites:
+
+                cursor.execute("""
+                    SELECT
+                        type_info,
+                        valeur
+                    FROM infos_techniques
+                    WHERE site_id = %s
+                    ORDER BY CASE type_info
+                        WHEN 'Connexion principale' THEN 1
+                        WHEN 'Connexion de secours' THEN 2
+                        WHEN 'Mot de passe système' THEN 3
+                        ELSE 4
+                    END
+                """, (site["id"],))
+
+                site["infos"] = cursor.fetchall()
+
+
         connexion.close()
+
+
+        if sites:
+            ville = sites[0]["adresse"]
+        else:
+            ville = "Non renseignée"
+
 
         return render_template(
             "client.html",
             client=client,
-            sites=sites
+            sites=sites,
+            ville=ville
         )
+
 
     except Exception as erreur:
         return f"Erreur : {erreur}", 500

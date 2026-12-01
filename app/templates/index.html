@@ -1,103 +1,158 @@
 <!DOCTYPE html>
+
 <html lang="fr">
 
 <head>
+
     <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
     <title>Centralis</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+
 </head>
+
 
 <body>
 
-    <h1>Centralis</h1>
+
+<header>
+
+    <div class="container">
+
+        <h1>Centralis</h1>
+
+        <p>
+            Centralisation des informations techniques clients
+        </p>
+
+    </div>
+
+</header>
+
+
+<main class="container">
+
 
     {% if database_ok %}
 
-        <p>Connexion à MariaDB : OK</p>
 
-        <h2>Recherche client</h2>
+        <section class="search">
 
-        <form method="GET" action="/">
+            <h2>Rechercher un client</h2>
 
-            <input
-                type="text"
-                name="q"
-                placeholder="Nom, email ou domaine"
-                value="{{ recherche }}"
+            <form
+                method="GET"
+                action="/"
             >
 
-            <button type="submit">
-                Rechercher
-            </button>
+                <input
+                    type="text"
+                    name="q"
+                    placeholder="Nom, email ou domaine..."
+                    value="{{ recherche }}"
+                >
 
-            {% if recherche %}
-                <a href="/">Réinitialiser</a>
-            {% endif %}
+                <button type="submit">
+                    Rechercher
+                </button>
 
-        </form>
+                {% if recherche %}
 
-        <h2>Clients</h2>
+                    <a
+                        class="reset"
+                        href="/"
+                    >
+                        Réinitialiser
+                    </a>
 
-        {% if recherche %}
-            <p>
-                Résultats pour :
-                <strong>{{ recherche }}</strong>
-            </p>
-        {% endif %}
+                {% endif %}
 
-        {% if clients %}
+            </form>
 
-            <table border="1">
+        </section>
 
-                <tr>
-                    <th>Nom</th>
-                    <th>Email</th>
-                    <th>Domaine</th>
-                    <th>Téléphone</th>
-                </tr>
+
+        <section>
+
+            <h2>Clients</h2>
+
+
+            <div class="clients">
+
 
                 {% for client in clients %}
 
-                    <tr>
 
-                        <td>
-                            <a href="/client/{{ client.id }}">
-                                {{ client.nom }}
-                            </a>
-                        </td>
+                    <a
+                        class="client-card"
+                        href="/client/{{ client.id }}"
+                    >
 
-                        <td>
+                        <h3>
+                            {{ client.nom }}
+                        </h3>
+
+                        <p>
                             {{ client.email }}
-                        </td>
+                        </p>
 
-                        <td>
+                        <p>
                             {{ client.domaine }}
-                        </td>
+                        </p>
 
-                        <td>
-                            {{ client.telephone }}
-                        </td>
+                        <span>
+                            Voir les informations →
+                        </span>
 
-                    </tr>
+                    </a>
+
+
+                {% else %}
+
+
+                    <p>
+                        Aucun client trouvé.
+                    </p>
+
 
                 {% endfor %}
 
-            </table>
 
-        {% else %}
+            </div>
 
-            <p>Aucun client trouvé.</p>
+        </section>
 
-        {% endif %}
 
     {% else %}
 
-        <p>Connexion à MariaDB : ERREUR</p>
 
-        <p>
-            {{ erreur }}
-        </p>
+        <div class="error">
+
+            <h2>
+                Erreur MariaDB
+            </h2>
+
+            <p>
+                {{ erreur }}
+            </p>
+
+        </div>
+
 
     {% endif %}
+
+
+</main>
+
 
 </body>
 
