@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <title>{{ client.nom }} - Centralis</title>
+</head>
+
+<body>
+
+    <a href="/">
+        ← Retour aux clients
+    </a>
+
+    <h1>
+        {{ client.nom }}
+    </h1>
+
+    <h2>Informations client</h2>
+
+    <p>
+        <strong>Email :</strong>
+        {{ client.email }}
+    </p>
+
+    <p>
+        <strong>Domaine :</strong>
+        {{ client.domaine }}
+    </p>
+
+    <p>
+        <strong>Téléphone :</strong>
+        {{ client.telephone }}
+    </p>
+
+    <h2>Sites</h2>
+
+    {% if sites %}
+
+        <table border="1">
+
+            <tr>
+                <th>Nom</th>
+                <th>Adresse</th>
+                <th>IP publique</th>
+                <th>Opérateur</th>
+                <th>Système téléphonique</th>
+            </tr>
+
+            {% for site in sites %}
+
+                <tr>
+
+                    <td>
+                        {{ site.nom }}
+                    </td>
+
+                    <td>
+                        {{ site.adresse }}
+                    </td>
+
+                    <td>
+                        {{ site.ip_publique }}
+                    </td>
+
+                    <td>
+                        {{ site.operateur }}
+                    </td>
+
+                    <td>
+                        {{ site.systeme_telephonique }}
+                    </td>
+
+                </tr>
+
+            {% endfor %}
+
+        </table>
+
+    {% else %}
+
+        <p>
+            Aucun site enregistré pour ce client.
+        </p>
+
+    {% endif %}
+
+</body>
+
+</html>

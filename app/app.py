@@ -74,5 +74,53 @@ def accueil():
         ), 500
 
 
+@app.route("/client/<int:client_id>")
+def fiche_client(client_id):
+    try:
+        connexion = get_db_connection()
+
+        with connexion.cursor() as cursor:
+
+            cursor.execute("""
+                SELECT id, nom, email, domaine, telephone
+                FROM clients
+                WHERE id = %s
+            """, (client_id,))
+
+            client = cursor.fetchone()
+
+            if client is None:
+                connexion.close()
+                return "Client introuvable", 404
+
+            cursor.execute("""
+                SELECT id,
+                       nom,
+                       adresse,
+                       ip_publique,
+                       operateur,
+                       systeme_telephonique
+                FROM sites
+                WHERE client_id = %s
+                ORDER BY nom
+            """, (client_id,))
+
+            sites = cursor.fetchall()
+
+        connexion.close()
+
+        return render_template(
+            "client.html",
+            client=client,
+            sites=sites
+        )
+
+    except Exception as erreur:
+        return f"Erreur : {erreur}", 500
+
+
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    app.run(
+        host="0.0.0.0",
+        port=5000
+    )

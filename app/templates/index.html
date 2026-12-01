@@ -17,6 +17,7 @@
         <h2>Recherche client</h2>
 
         <form method="GET" action="/">
+
             <input
                 type="text"
                 name="q"
@@ -31,12 +32,16 @@
             {% if recherche %}
                 <a href="/">Réinitialiser</a>
             {% endif %}
+
         </form>
 
         <h2>Clients</h2>
 
         {% if recherche %}
-            <p>Résultats pour : <strong>{{ recherche }}</strong></p>
+            <p>
+                Résultats pour :
+                <strong>{{ recherche }}</strong>
+            </p>
         {% endif %}
 
         {% if clients %}
@@ -52,12 +57,27 @@
 
                 {% for client in clients %}
 
-                <tr>
-                    <td>{{ client.nom }}</td>
-                    <td>{{ client.email }}</td>
-                    <td>{{ client.domaine }}</td>
-                    <td>{{ client.telephone }}</td>
-                </tr>
+                    <tr>
+
+                        <td>
+                            <a href="/client/{{ client.id }}">
+                                {{ client.nom }}
+                            </a>
+                        </td>
+
+                        <td>
+                            {{ client.email }}
+                        </td>
+
+                        <td>
+                            {{ client.domaine }}
+                        </td>
+
+                        <td>
+                            {{ client.telephone }}
+                        </td>
+
+                    </tr>
 
                 {% endfor %}
 
@@ -72,7 +92,10 @@
     {% else %}
 
         <p>Connexion à MariaDB : ERREUR</p>
-        <p>{{ erreur }}</p>
+
+        <p>
+            {{ erreur }}
+        </p>
 
     {% endif %}
 
