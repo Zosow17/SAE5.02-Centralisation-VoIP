@@ -1,0 +1,149 @@
+---
+
+- name: Créer le dossier de déploiement VoIP
+  ansible.builtin.file:
+    path: /opt/sae502/voip
+    state: directory
+    mode: "0755"
+
+
+- name: Copier les fichiers Asterisk
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../asterisk/"
+    dest: /opt/sae502/voip/
+    mode: preserve
+    directory_mode: "0755"
+  register: asterisk_files
+
+
+- name: Générer le Docker Compose VoIP
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: /opt/sae502/voip/docker-compose.yml
+    mode: "0644"
+  register: voip_compose
+
+
+- name: Vérifier si l'image Asterisk existe
+  ansible.builtin.command:
+    cmd: docker image inspect centralis-asterisk:20
+  register: asterisk_image
+  changed_when: false
+  failed_when: false
+
+
+- name: Construire l'image Asterisk
+  ansible.builtin.command:
+    cmd: docker compose -f /opt/sae502/voip/docker-compose.yml build
+  when: asterisk_files.changed or asterisk_image.rc != 0
+
+
+- name: Démarrer les deux serveurs Asterisk
+  ansible.builtin.command:
+    cmd: docker compose -f /opt/sae502/voip/docker-compose.yml up -d
+  register: asterisk_compose
+  changed_when: >
+    'Created' in (asterisk_compose.stdout + asterisk_compose.stderr) or
+    'Started' in (asterisk_compose.stdout + asterisk_compose.stderr) or
+    'Recreated' in (asterisk_compose.stdout + asterisk_compose.stderr)
+
+
+- name: Vérifier que le conteneur Asterisk Client B fonctionne
+  ansible.builtin.command:
+    cmd: docker ps --filter name=asterisk-b --filter status=running --quiet
+  register: asterisk_b_running
+  changed_when: false
+  failed_when: asterisk_b_running.stdout == ""
+
+
+- name: Vérifier que le conteneur Asterisk Client C fonctionne
+  ansible.builtin.command:
+    cmd: docker ps --filter name=asterisk-c --filter status=running --quiet
+  register: asterisk_c_running
+  changed_when: false
+  failed_when: asterisk_c_running.stdout == ""
+
+
+- name: Redémarrer Asterisk après modification de la configuration
+  ansible.builtin.command:
+    cmd: docker restart asterisk-b asterisk-c
+  when: asterisk_files.changed or voip_compose.changed
+  changed_when: true
+
+
+- name: Attendre que Asterisk Client B soit prêt
+  ansible.builtin.command:
+    cmd: docker exec asterisk-b asterisk -rx "core show version"
+  register: asterisk_b_version
+  changed_when: false
+  retries: 10
+  delay: 2
+  until: "'Asterisk' in asterisk_b_version.stdout"
+
+
+- name: Attendre que Asterisk Client C soit prêt
+  ansible.builtin.command:
+    cmd: docker exec asterisk-c asterisk -rx "core show version"
+  register: asterisk_c_version
+  changed_when: false
+  retries: 10
+  delay: 2
+  until: "'Asterisk' in asterisk_c_version.stdout"
+
+
+- name: Afficher la version Asterisk Client B
+  ansible.builtin.debug:
+    msg: "{{ asterisk_b_version.stdout }}"
+
+
+- name: Afficher la version Asterisk Client C
+  ansible.builtin.debug:
+    msg: "{{ asterisk_c_version.stdout }}"
+
+
+- name: Vérifier les endpoints SIP Client B
+  ansible.builtin.command:
+    cmd: docker exec asterisk-b asterisk -rx "pjsip show endpoints"
+  register: endpoints_b
+  changed_when: false
+
+
+- name: Vérifier les endpoints SIP Client C
+  ansible.builtin.command:
+    cmd: docker exec asterisk-c asterisk -rx "pjsip show endpoints"
+  register: endpoints_c
+  changed_when: false
+
+
+- name: Afficher les endpoints SIP Client B
+  ansible.builtin.debug:
+    msg: "{{ endpoints_b.stdout }}"
+
+
+- name: Afficher les endpoints SIP Client C
+  ansible.builtin.debug:
+    msg: "{{ endpoints_c.stdout }}"
+
+
+- name: Vérifier les contacts SIP Client B
+  ansible.builtin.command:
+    cmd: docker exec asterisk-b asterisk -rx "pjsip show contacts"
+  register: contacts_b
+  changed_when: false
+
+
+- name: Vérifier les contacts SIP Client C
+  ansible.builtin.command:
+    cmd: docker exec asterisk-c asterisk -rx "pjsip show contacts"
+  register: contacts_c
+  changed_when: false
+
+
+- name: Afficher les contacts SIP Client B
+  ansible.builtin.debug:
+    msg: "{{ contacts_b.stdout }}"
+
+
+- name: Afficher les contacts SIP Client C
+  ansible.builtin.debug:
+    msg: "{{ contacts_c.stdout }}"

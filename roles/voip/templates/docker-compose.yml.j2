@@ -1,0 +1,63 @@
+services:
+
+  asterisk-b:
+
+    build:
+      context: .
+
+    image: centralis-asterisk:20
+
+    container_name: asterisk-b
+
+    restart: unless-stopped
+
+    ports:
+      - "5060:5060/udp"
+      - "10000-10099:10000-10099/udp"
+
+    volumes:
+      - ./client-b/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - ./client-b/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./client-b/rtp.conf:/etc/asterisk/rtp.conf:ro
+
+    networks:
+      voip-net:
+        ipv4_address: 172.30.0.10
+
+
+  asterisk-c:
+
+    build:
+      context: .
+
+    image: centralis-asterisk:20
+
+    container_name: asterisk-c
+
+    restart: unless-stopped
+
+    ports:
+      - "5061:5060/udp"
+      - "10100-10199:10100-10199/udp"
+
+    volumes:
+      - ./client-c/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - ./client-c/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./client-c/rtp.conf:/etc/asterisk/rtp.conf:ro
+
+    networks:
+      voip-net:
+        ipv4_address: 172.30.0.20
+
+
+networks:
+
+  voip-net:
+
+    name: centralis-voip-net
+
+    ipam:
+
+      config:
+
+        - subnet: 172.30.0.0/24
