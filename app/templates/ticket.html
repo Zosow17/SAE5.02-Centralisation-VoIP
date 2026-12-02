@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+
+<html lang="fr">
+
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>
+        Nouveau ticket - Centralis
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+
+</head>
+
+
+<body>
+
+
+<header>
+
+    <div class="container">
+
+        <h1>
+            Nouveau ticket
+        </h1>
+
+        <p>
+            Identification automatique du client
+        </p>
+
+    </div>
+
+</header>
+
+
+<main class="container">
+
+
+    <a
+        class="back"
+        href="/"
+    >
+        ← Retour
+    </a>
+
+
+
+    <section class="card">
+
+
+        <h2>
+            1. Identifier le client
+        </h2>
+
+
+        <p>
+            Saisis l'adresse email de la personne
+            qui contacte le support.
+        </p>
+
+
+        {% if erreur %}
+
+            <p class="form-error">
+                {{ erreur }}
+            </p>
+
+        {% endif %}
+
+
+        <form
+            method="POST"
+            class="ticket-form"
+        >
+
+
+            <label for="contact_email">
+                Email de la personne
+            </label>
+
+
+            <input
+                id="contact_email"
+                type="email"
+                name="contact_email"
+                placeholder="prenom.nom@client-b.example"
+                value="{{ contact_email }}"
+                required
+            >
+
+
+            <button
+                type="submit"
+                name="action"
+                value="rechercher"
+                class="button"
+            >
+                Rechercher l'entreprise
+            </button>
+
+
+        </form>
+
+
+    </section>
+
+
+
+    {% if client %}
+
+
+        <section class="card">
+
+
+            <h2>
+                Entreprise détectée
+            </h2>
+
+
+            <div class="info-grid">
+
+
+                <div>
+
+                    <span>Entreprise</span>
+
+                    <strong>
+                        {{ client.nom }}
+                    </strong>
+
+                </div>
+
+
+                <div>
+
+                    <span>Email du contact</span>
+
+                    <strong>
+                        {{ contact_email }}
+                    </strong>
+
+                </div>
+
+
+                <div>
+
+                    <span>Domaine</span>
+
+                    <strong>
+                        {{ client.domaine }}
+                    </strong>
+
+                </div>
+
+
+                <div>
+
+                    <span>Téléphone</span>
+
+                    <strong>
+                        {{ client.telephone }}
+                    </strong>
+
+                </div>
+
+
+            </div>
+
+
+        </section>
+
+
+
+        {% for site in sites %}
+
+
+            <section class="card">
+
+
+                <h2>
+                    Informations techniques
+                </h2>
+
+
+                <div class="info-grid">
+
+
+                    <div>
+
+                        <span>Ville</span>
+
+                        <strong>
+                            {{ site.adresse }}
+                        </strong>
+
+                    </div>
+
+
+                    <div>
+
+                        <span>Opérateur</span>
+
+                        <strong>
+                            {{ site.operateur }}
+                        </strong>
+
+                    </div>
+
+
+                    <div>
+
+                        <span>IP publique</span>
+
+                        <strong>
+                            {{ site.ip_publique }}
+                        </strong>
+
+                    </div>
+
+
+                    <div>
+
+                        <span>Système téléphonique</span>
+
+                        <strong>
+                            {{ site.systeme_telephonique }}
+                        </strong>
+
+                    </div>
+
+
+                    {% for info in site.infos %}
+
+
+                        <div>
+
+                            <span>
+                                {{ info.type_info }}
+                            </span>
+
+                            <strong>
+                                {{ info.valeur }}
+                            </strong>
+
+                        </div>
+
+
+                    {% endfor %}
+
+
+                </div>
+
+
+            </section>
+
+
+        {% endfor %}
+
+
+
+        <section class="card">
+
+
+            <h2>
+                2. Créer le ticket
+            </h2>
+
+
+            <form
+                method="POST"
+                class="ticket-form"
+            >
+
+
+                <input
+                    type="hidden"
+                    name="contact_email"
+                    value="{{ contact_email }}"
+                >
+
+
+                <label for="site_id">
+                    Site concerné
+                </label>
+
+
+                <select
+                    id="site_id"
+                    name="site_id"
+                    required
+                >
+
+
+                    {% for site in sites %}
+
+
+                        <option
+                            value="{{ site.id }}"
+                        >
+                            {{ site.nom }}
+                            -
+                            {{ site.adresse }}
+                        </option>
+
+
+                    {% endfor %}
+
+
+                </select>
+
+
+
+                <label for="objet">
+                    Objet
+                </label>
+
+
+                <input
+                    id="objet"
+                    type="text"
+                    name="objet"
+                    value="{{ objet }}"
+                    placeholder="Problème émission/réception d'appels avec Client C"
+                    required
+                >
+
+
+
+                <label for="description">
+                    Description
+                </label>
+
+
+                <textarea
+                    id="description"
+                    name="description"
+                    rows="7"
+                    placeholder="Décris précisément le problème..."
+                >{{ description }}</textarea>
+
+
+
+                <button
+                    type="submit"
+                    name="action"
+                    value="creer"
+                    class="button"
+                >
+                    Créer le ticket
+                </button>
+
+
+            </form>
+
+
+        </section>
+
+
+    {% endif %}
+
+
+</main>
+
+
+</body>
+
+</html>

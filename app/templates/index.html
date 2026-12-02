@@ -2,6 +2,7 @@
 
 <html lang="fr">
 
+
 <head>
 
     <meta charset="UTF-8">
@@ -11,7 +12,9 @@
         content="width=device-width, initial-scale=1.0"
     >
 
-    <title>Centralis</title>
+    <title>
+        Centralis
+    </title>
 
     <link
         rel="stylesheet"
@@ -28,7 +31,9 @@
 
     <div class="container">
 
-        <h1>Centralis</h1>
+        <h1>
+            Centralis
+        </h1>
 
         <p>
             Centralisation des informations techniques clients
@@ -42,17 +47,48 @@
 <main class="container">
 
 
+    <section class="card">
+
+
+        <h2>
+            Support
+        </h2>
+
+
+        <p>
+            Créer un ticket à partir de l'adresse
+            email de la personne qui contacte le support.
+        </p>
+
+
+        <a
+            class="button"
+            href="/ticket/nouveau"
+        >
+            + Nouveau ticket
+        </a>
+
+
+    </section>
+
+
+
     {% if database_ok %}
 
 
         <section class="search">
 
-            <h2>Rechercher un client</h2>
+
+            <h2>
+                Rechercher un client
+            </h2>
+
 
             <form
                 method="GET"
                 action="/"
             >
+
 
                 <input
                     type="text"
@@ -61,11 +97,14 @@
                     value="{{ recherche }}"
                 >
 
+
                 <button type="submit">
                     Rechercher
                 </button>
 
+
                 {% if recherche %}
+
 
                     <a
                         class="reset"
@@ -74,16 +113,23 @@
                         Réinitialiser
                     </a>
 
+
                 {% endif %}
 
+
             </form>
+
 
         </section>
 
 
+
         <section>
 
-            <h2>Clients</h2>
+
+            <h2>
+                Clients
+            </h2>
 
 
             <div class="clients">
@@ -97,21 +143,26 @@
                         href="/client/{{ client.id }}"
                     >
 
+
                         <h3>
                             {{ client.nom }}
                         </h3>
+
 
                         <p>
                             {{ client.email }}
                         </p>
 
+
                         <p>
                             {{ client.domaine }}
                         </p>
 
+
                         <span>
                             Voir les informations →
                         </span>
+
 
                     </a>
 
@@ -129,6 +180,7 @@
 
             </div>
 
+
         </section>
 
 
@@ -137,13 +189,16 @@
 
         <div class="error">
 
+
             <h2>
                 Erreur MariaDB
             </h2>
 
+
             <p>
                 {{ erreur }}
             </p>
+
 
         </div>
 

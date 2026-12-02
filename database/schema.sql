@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS clients (
     date_creation TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+
 CREATE TABLE IF NOT EXISTS sites (
     id INT AUTO_INCREMENT PRIMARY KEY,
     client_id INT NOT NULL,
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS sites (
         ON DELETE CASCADE
 );
 
+
 CREATE TABLE IF NOT EXISTS infos_techniques (
     id INT AUTO_INCREMENT PRIMARY KEY,
     site_id INT NOT NULL,
@@ -33,10 +35,12 @@ CREATE TABLE IF NOT EXISTS infos_techniques (
         ON DELETE CASCADE
 );
 
+
 CREATE TABLE IF NOT EXISTS tickets (
     id INT AUTO_INCREMENT PRIMARY KEY,
     client_id INT NOT NULL,
     site_id INT,
+    contact_email VARCHAR(150),
     objet VARCHAR(255) NOT NULL,
     description TEXT,
     statut VARCHAR(50) DEFAULT 'Ouvert',
@@ -50,3 +54,7 @@ CREATE TABLE IF NOT EXISTS tickets (
         REFERENCES sites(id)
         ON DELETE SET NULL
 );
+
+
+ALTER TABLE tickets
+ADD COLUMN IF NOT EXISTS contact_email VARCHAR(150) AFTER site_id;
