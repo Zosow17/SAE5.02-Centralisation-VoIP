@@ -1,70 +1,497 @@
-# SAE5.02-Centralisation-VoIP
-Projet SAÉ 5.02 - Centralisation des informations clients et maquette VoIP Asterisk
+1. **Définition du besoin et du sujet**  
+   On est parti d’un problème réel rencontré en support téléphonie : les informations techniques des clients sont dispersées dans différents fichiers. Pour traiter un incident, un technicien peut devoir chercher le client, le site, l’opérateur, l’IP publique, le système téléphonique, etc.  
+   On a donc défini **Centralis**, une application web de centralisation des informations clients, complétée par une **maquette VoIP** pour reproduire des incidents téléphoniques.
 
-## Présentation du projet
+2. **Choix de l’architecture générale**  
+   On a décidé d’utiliser trois VM Ubuntu 24.04 :
+   ```text
+   VM Manager      192.168.34.10
+   → Ansible + Git
 
-Ce projet part d’un besoin rencontré en entreprise. Les informations techniques des clients sont aujourd’hui réparties dans plusieurs fichiers Excel. Lorsqu’un technicien doit traiter un incident, il peut donc perdre du temps à rechercher les bonnes informations sur le client, son site ou son installation téléphonique.
+   VM Application  192.168.34.20
+   → Docker
+   → Flask
+   → MariaDB
 
-L’objectif du projet est de créer une application web simple qui centralise ces informations dans une base de données. Le technicien pourra rechercher un client par son nom, son adresse mail ou son domaine, consulter ses informations techniques et créer un ticket directement à partir de sa fiche.
+   VM VoIP         192.168.34.30
+   → Docker
+   → Asterisk B
+   → Asterisk C
+   ```
+   Le réseau retenu est finalement le réseau NAT VMware `192.168.34.0/24`.
 
-## Partie application
+3. **Configuration réseau des VM**  
+   On a configuré des adresses IP fixes avec Netplan.  
+   On a ensuite rencontré un problème : les VM pouvaient communiquer en IP mais ne résolvaient pas correctement les noms Internet.  
+   On a identifié que le DNS `1.1.1.1 / 8.8.8.8` ne fonctionnait pas correctement dans notre contexte VMware.  
+   On a donc utilisé :
+   ```text
+   DNS : 192.168.34.2
+   ```
+   qui correspond au relais DNS du NAT VMware.
 
-L’application sera développée avec Python et Flask. Les données seront stockées dans une base MariaDB.
+4. **Mise en place de SSH**  
+   Depuis la VM Manager, on a généré une clé SSH :
+   ```text
+   ~/.ssh/id_ed25519
+   ```
+   Puis on a copié la clé publique sur :
+   ```text
+   VM Application
+   VM VoIP
+   ```
+   Résultat : Ansible peut se connecter aux machines sans demander le mot de passe SSH à chaque fois.
 
-La base contiendra principalement les clients, leurs différents sites, leurs informations techniques et les tickets créés par les techniciens.
+5. **Création et utilisation du dépôt Git**  
+   On a utilisé le dépôt :
+   ```text
+   SAE5.02-Centralisation-VoIP
+   ```
+   On a travaillé depuis la VM Manager puis fait régulièrement :
+   ```text
+   git add
+   git commit
+   git push
+   ```
+   On a aussi créé un `.gitignore` pour éviter de pousser certains secrets ou fichiers inutiles.
 
-L’application permettra au minimum de rechercher un client, afficher ses informations techniques et créer un ticket lié au bon client et au bon site.
+6. **Création de l’inventaire Ansible**  
+   On a créé :
+   ```text
+   inventory/hosts.ini
+   ```
+   avec deux groupes :
+   ```text
+   [application]
+   vm-app → 192.168.34.20
 
-## Partie VoIP
+   [voip]
+   vm-voip → 192.168.34.30
+   ```
+   Puis on a vérifié la communication avec :
+   ```text
+   ansible all -m ping
+   ```
+   et obtenu `pong`.
 
-Une maquette VoIP sera également mise en place afin de reproduire quelques situations simples rencontrées dans le domaine de la téléphonie.
+7. **Création du rôle `common`**  
+   Le premier rôle Ansible installé sert à préparer les machines.  
+   Il installe par exemple :
+   ```text
+   curl
+   ca-certificates
+   gnupg
+   unzip
+   ```
+   On l’a lancé une première fois avec des changements puis une deuxième fois avec `changed=0`.  
+   C’était notre première vérification de l’**idempotence**.
 
-Deux instances Asterisk seront utilisées. La première représentera le système téléphonique d’un client et la seconde simulera un opérateur SIP.
+8. **Création du rôle `docker`**  
+   On a créé un rôle dédié qui :
+   ```text
+   installe Docker
+   installe Docker Compose
+   démarre Docker
+   active Docker au démarrage
+   vérifie la version
+   ```
+   On a obtenu Docker `29.1.3` sur les VM.  
+   Là encore, une seconde exécution ne refaisait pas inutilement l’installation.
 
-Des postes SIP de test, par exemple les extensions 101 et 102, permettront de tester les appels internes. Un trunk SIP entre les deux serveurs Asterisk permettra également de simuler des appels entrants et sortants.
+9. **Mise en place d’Ansible Vault**  
+   On ne voulait pas mettre les vrais mots de passe MariaDB directement dans Git.  
+   On a donc créé :
+   ```text
+   inventory/group_vars/application/vault.yml
+   ```
+   contenant les mots de passe MariaDB sous forme chiffrée.  
+   On a ensuite utilisé :
+   ```text
+   --ask-vault-pass
+   ```
+   pendant l’exécution du playbook.  
+   On a aussi bien distingué :
+   ```text
+   BECOME password
+   → sudo / droits administrateur
 
-Cette maquette servira ensuite à tester quelques incidents simples, par exemple un trunk indisponible ou un poste SIP non enregistré.
+   Vault password
+   → déchiffrer les secrets Ansible
+   ```
 
-## Architecture prévue
+10. **Déploiement de MariaDB avec Docker**  
+    On a créé le rôle :
+    ```text
+    roles/database/
+    ```
+    qui génère un Docker Compose et déploie :
+    ```text
+    sae502-mariadb
+    ```
+    MariaDB utilise un volume Docker pour conserver les données même si le conteneur est supprimé ou recréé.  
+    On a vérifié que la base :
+    ```text
+    centralis_db
+    ```
+    existait bien.
 
-Le projet utilisera trois machines virtuelles.
+11. **Création de la structure de la base de données**  
+    On a créé `database/schema.sql`.  
+    On y a créé plusieurs tables :
+    ```text
+    clients
+    sites
+    infos_techniques
+    tickets
+    ```
+    On a ensuite automatisé l’exécution de ce fichier SQL avec Ansible.  
+    On a vérifié les tables directement dans MariaDB avec `SHOW TABLES` et `DESCRIBE`.
 
-La première VM sera la machine **Manager**. Elle contiendra Ansible et Git et servira à automatiser le déploiement des autres machines.
+12. **Ajout de données de démonstration**  
+    On a créé :
+    ```text
+    database/seed.sql
+    ```
+    pour insérer des clients fictifs.  
+    On a utilisé `WHERE NOT EXISTS` afin d’éviter de recréer les mêmes données à chaque exécution Ansible.  
+    Ensuite on a retenu trois clients :
+    ```text
+    Client A → Roanne → Orange
+    Client B → Lyon → SFR
+    Client C → Paris → Bouygues Telecom
+    ```
+    Pour la suite du projet, **Client B est devenu notre scénario principal**.
 
-La deuxième VM sera la machine **Application**. Elle hébergera Docker, l’application Flask et la base MariaDB.
+13. **Création de l’application Flask**  
+    On a créé :
+    ```text
+    app/app.py
+    app/requirements.txt
+    app/Dockerfile
+    ```
+    L’application Flask a d’abord simplement affiché :
+    ```text
+    Centralis
+    Application Flask opérationnelle
+    Connexion à MariaDB : OK
+    ```
+    Cela nous a permis de prouver la chaîne :
+    ```text
+    navigateur
+       ↓
+    Flask
+       ↓
+    MariaDB
+    ```
 
-La troisième VM sera la machine **VoIP**. Elle hébergera les deux instances Asterisk utilisées pour le laboratoire téléphonique.
+14. **Création du rôle `webapp`**  
+    On a créé :
+    ```text
+    roles/webapp/
+    ```
+    qui :
+    ```text
+    copie l’application
+    construit l’image Flask
+    démarre le conteneur
+    vérifie que le conteneur fonctionne
+    vérifie la page HTTP
+    ```
+    On a eu une erreur HTTP `500` parce que le dossier `templates` n’était pas copié dans l’image Docker.  
+    On a corrigé le `Dockerfile` avec :
+    ```text
+    COPY templates/ ./templates/
+    ```
+    et ensuite Flask a répondu correctement.
 
-L’adressage prévu est le suivant :
+15. **Ajout de la recherche client**  
+    On a ajouté une barre permettant de chercher :
+    ```text
+    nom
+    email
+    domaine
+    ```
+    Flask récupère le texte saisi et fait une requête SQL avec `LIKE`.  
+    On a utilisé des paramètres SQL `%s` au lieu de construire la requête directement, ce qui est plus propre et plus sécurisé.
 
-- VM Manager : `192.168.50.10`
-- VM Application : `192.168.50.20`
-- VM VoIP : `192.168.50.30`
+16. **Création des fiches clients**  
+    On a ensuite rendu les clients cliquables.  
+    Une URL comme :
+    ```text
+    /client/1
+    ```
+    permet d’afficher les informations du client.  
+    Au début, on avait séparé `Client` et `Site`, puis on a simplifié l’interface pour afficher directement les informations du site dans la fiche client.
 
-## Automatisation avec Ansible
+17. **Amélioration de l’interface web**  
+    On a ajouté du CSS avec :
+    ```text
+    app/static/style.css
+    ```
+    pour obtenir une interface plus propre.  
+    On a aussi modifié le Dockerfile pour copier :
+    ```text
+    templates/
+    static/
+    ```
+    La fiche affiche maintenant notamment :
+    ```text
+    Nom
+    Ville
+    Email
+    Domaine
+    Téléphone
 
-Le déploiement du projet sera progressivement automatisé avec Ansible.
+    Opérateur
+    IP publique
+    Système téléphonique
+    Connexion principale
+    Connexion de secours
+    Mot de passe de démonstration
+    ```
 
-Un playbook principal `site.yml` sera utilisé pour préparer les machines, installer Docker, déployer l’application, créer la base MariaDB, configurer Asterisk et appliquer les règles de pare-feu nécessaires.
+18. **Début de la partie tickets**  
+    On a créé la logique permettant d’associer un ticket à un client.  
+    Ensuite on a réfléchi à un fonctionnement plus proche du support réel : le technicien saisit par exemple :
+    ```text
+    prenom.nom@client-b.example
+    ```
+    Centralis récupère :
+    ```text
+    client-b.example
+    ```
+    et peut identifier automatiquement **Client B**.  
+    Pour le scénario prévu :
+    ```text
+    Client B ne peut plus appeler Client C
+    et ne reçoit plus les appels de Client C.
+    ```
+    On a décidé de ne pas développer davantage les échanges dans les tickets pour l’instant afin de garder du temps pour les parties importantes.
 
-Les rôles prévus sont :
+19. **Création de la maquette VoIP**  
+    On est ensuite passé à la VM VoIP.  
+    On a créé deux conteneurs :
+    ```text
+    asterisk-b
+    asterisk-c
+    ```
+    qui utilisent Asterisk 20.6.0.  
+    Asterisk B représente :
+    ```text
+    Client B - Lyon
+    ```
+    et Asterisk C :
+    ```text
+    Client C - Paris
+    ```
 
-`common`, `docker`, `database`, `webapp`, `voip`, `firewall` et `verification`.
+20. **Création du rôle Ansible `voip`**  
+    On a automatisé :
+    ```text
+    copie des fichiers Asterisk
+    génération du Docker Compose
+    construction de l’image
+    démarrage des deux Asterisk
+    vérification des conteneurs
+    vérification de la version Asterisk
+    ```
+    Au début, Ansible vérifiait Asterisk trop rapidement.  
+    Asterisk B avait répondu :
+    ```text
+    No such command 'core show version'
+    ```
+    Quelques secondes après, la commande fonctionnait.  
+    On a donc ajouté :
+    ```text
+    retries
+    delay
+    until
+    ```
+    pour attendre réellement qu’Asterisk soit prêt.
 
-L’objectif est de pouvoir relancer le playbook plusieurs fois sans modifier inutilement une configuration déjà correcte.
+21. **Création du réseau Docker VoIP**  
+    On a créé :
+    ```text
+    centralis-voip-net
+    172.30.0.0/24
+    ```
+    avec des IP fixes :
+    ```text
+    Asterisk B → 172.30.0.10
+    Asterisk C → 172.30.0.20
+    ```
 
-## Sécurité
+22. **Création du trunk SIP**  
+    On a configuré PJSIP sur les deux Asterisk :
+    ```text
+    trunk-client-c
+    trunk-client-b
+    ```
+    Asterisk B sait que Client C est :
+    ```text
+    172.30.0.20:5060
+    ```
+    et Asterisk C sait que Client B est :
+    ```text
+    172.30.0.10:5060
+    ```
+    Au début, les trunks apparaissaient :
+    ```text
+    Unavail
+    NonQual
+    ```
+    On a vérifié les IP Docker avec `docker inspect`, puis `pjsip show aor`.  
+    Quelques secondes plus tard, les deux étaient :
+    ```text
+    Avail
+    ```
+    Donc le trunk fonctionne dans les deux sens.
 
-Un pare-feu sera utilisé afin de limiter les accès aux services nécessaires.
+23. **Création des postes SIP**  
+    On a créé :
+    ```text
+    Client B :
+    201
+    202
 
-Les principaux ports prévus sont SSH pour l’administration, HTTP pour l’application web, SIP pour la signalisation téléphonique et RTP pour l’audio.
+    Client C :
+    301
+    302
+    ```
+    Chaque poste possède :
+    ```text
+    endpoint
+    auth
+    aor
+    ```
+    dans `pjsip.conf`.
 
-MariaDB ne sera pas directement accessible depuis le réseau utilisateur. L’application Flask communiquera avec la base depuis le réseau Docker interne.
+24. **Création du dialplan**  
+    On a configuré les règles dans `extensions.conf`.  
+    Pour Client B :
+    ```text
+    2XX → postes internes Client B
+    3XX → trunk vers Client C
+    ```
+    Pour Client C :
+    ```text
+    3XX → postes internes Client C
+    2XX → trunk vers Client B
+    ```
+    Donc quand `201` appelle `301` :
+    ```text
+    201
+      ↓
+    Asterisk B
+      ↓
+    trunk-client-c
+      ↓
+    Asterisk C
+      ↓
+    301
+    ```
 
-## Tests prévus
+25. **Ajout du RTP pour l’audio**  
+    On a également préparé les ports RTP :
+    ```text
+    Asterisk B :
+    10000-10099
 
-Plusieurs tests permettront de vérifier le fonctionnement du projet.
+    Asterisk C :
+    10100-10199
+    ```
+    et publié ces ports dans Docker.
 
-Pour l’application, les tests porteront notamment sur la recherche d’un client, l’affichage de ses informations et la création d’un ticket.
+26. **Configuration des softphones MicroSIP**  
+    Sur Windows, on a utilisé deux instances MicroSIP.  
+    Pour Client B :
+    ```text
+    Poste : 201
+    Serveur : 192.168.34.30
+    Port SIP : 5060
+    Mot de passe : client26
+    ```
+    Pour Client C :
+    ```text
+    Poste : 301
+    Serveur : 192.168.34.30
+    Port SIP : 5061
+    Mot de passe : client26
+    ```
 
-Pour la partie VoIP, les premiers tests porteront sur les appels entre les extensions 101 et 102, les appels via le trunk SIP, le comportement d’un trunk indisponible et le cas d’un poste SIP non enregistré.
+27. **Vérification des enregistrements SIP**  
+    Avec :
+    ```text
+    pjsip show contacts
+    ```
+    on a obtenu :
+    ```text
+    201 → Avail
+    trunk-client-c → Avail
+    ```
+    sur Asterisk B, et :
+    ```text
+    301 → Avail
+    trunk-client-b → Avail
+    ```
+    sur Asterisk C.
+
+28. **Test réel des appels**  
+    Tu as ensuite testé réellement :
+    ```text
+    201 → 301
+    ```
+    et :
+    ```text
+    301 → 201
+    ```
+    Les téléphones sonnent correctement.  
+    Donc on a validé :
+    ```text
+    enregistrement SIP
+    dialplan
+    trunk SIP
+    routage B ↔ C
+    ```
+
+29. **Travail sur l’idempotence globale**  
+    À plusieurs reprises, on a relancé :
+    ```text
+    ansible-playbook ...
+    ```
+    et obtenu :
+    ```text
+    changed=0
+    failed=0
+    ```
+    quand aucune modification n’était nécessaire.  
+    C’est une preuve importante d’idempotence pour la démonstration.
+
+30. **État actuel et prochaines étapes**  
+    Aujourd’hui, la base fonctionnelle du projet est là :
+    ```text
+    Flask → OK
+    MariaDB → OK
+    Ansible → OK
+    Docker → OK
+    Vault → OK
+    Recherche clients → OK
+    Fiches clients → OK
+    2 Asterisk → OK
+    Trunk SIP → OK
+    201 et 301 enregistrés → OK
+    appels 201 ↔ 301 → OK
+    ```
+    Ce qu’il reste surtout après la présentation :
+    ```text
+    scénarios de panne VoIP
+    sauvegarde/restauration MariaDB
+    rôle sécurité / pare-feu
+    finalisation éventuelle des tickets
+    documentation finale
+    préparation de la démonstration technique
+    ```
+
+Pour demain, tu n’as évidemment **pas besoin de raconter les 30 étapes une par une pendant 6 minutes**. Mais tu dois connaître cette chronologie, parce que si le professeur te demande par exemple *« Comment avez-vous commencé ? », « Quel problème avez-vous rencontré avec Asterisk ? », « Comment avez-vous vérifié le trunk ? »*, tu sauras raconter précisément ce que tu as fait.
+
+Pour l’oral de 6 minutes, on va maintenant transformer toute cette chronologie en **6 étapes très claires : besoin → architecture → application → automatisation → VoIP → difficultés et suite**.
